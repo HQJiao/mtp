@@ -1,0 +1,9 @@
+cd  D:\project\python-project\src
+
+# windows
+set DASHSCOPE_API_KEY=sk-ecd32da1ada443e4a37e29b32e9d718d
+# linux
+export DASHSCOPE_API_KEY=sk-ecd32da1ada443e4a37e29b32e9d718d
+
+# uvicorn agent_platform.main:app --host 0.0.0.0 --port 8000
+uvicorn langgraph-backend.main:app --host 0.0.0.0 --port 8000

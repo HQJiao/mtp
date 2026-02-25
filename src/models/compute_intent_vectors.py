@@ -25,18 +25,34 @@ class BGESimilarityFinder:
             centroids_path: 中心向量文件路径，默认为 data/category_centroids.json
         """
         if model_path is None:
-            model_path = os.getenv("BGE_MODEL_PATH", "./langgraph-backend/models-local/bge-small-zh-v1.5")
+            # 使用当前目录下的models-local目录
+            default_model_path = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "..",
+                "..",
+                "models-local",
+                "bge-small-zh-v1.5",
+            )
+            model_path = os.getenv("BGE_MODEL_PATH", default_model_path)
 
         if centroids_path is None:
-            centroids_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "category_centroids.json")
+            centroids_path = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "..",
+                "data",
+                "category_centroids.json",
+            )
 
         self.model_path = model_path
         self.centroids_path = centroids_path
 
         print(f"正在加载 BGE 模型: {self.model_path}")
+        print(f"模型路径是否存在: {os.path.exists(self.model_path)}")
         try:
             self.tokenizer = AutoTokenizer.from_pretrained(model_path)
+            print("Tokenizer加载成功")
             self.model = AutoModel.from_pretrained(model_path)
+            print("模型加载成功")
 
             # 将模型设置为评估模式
             self.model.eval()
@@ -44,9 +60,11 @@ class BGESimilarityFinder:
             # 使用CPU设备，如果需要GPU可以修改为 "cuda"
             self.device = torch.device("cpu")
             self.model.to(self.device)
+            print("模型初始化完成")
 
         except Exception as e:
             print(f"BGE模型加载失败: {e}")
+            print(f"请检查模型路径是否正确: {self.model_path}")
             print("请确保已安装 transformers 库并连接网络以下载模型")
             raise
 
@@ -62,7 +80,7 @@ class BGESimilarityFinder:
         """
         print(f"正在加载中心向量: {self.centroids_path}")
         try:
-            with open(self.centroids_path, 'r', encoding='utf-8') as f:
+            with open(self.centroids_path, "r", encoding="utf-8") as f:
                 centroids = json.load(f)
             print(f"成功加载 {len(centroids)} 个分类的中心向量")
             return centroids
@@ -124,7 +142,9 @@ class BGESimilarityFinder:
             similarities = []
             for i, centroid_vector in enumerate(self.centroid_vectors):
                 # 使用余弦相似度计算
-                similarity = cosine_similarity([input_vector_np], [centroid_vector])[0][0]
+                similarity = cosine_similarity([input_vector_np], [centroid_vector])[0][
+                    0
+                ]
                 similarities.append(similarity)
 
             # 找到最大相似度的索引
@@ -141,7 +161,10 @@ class BGESimilarityFinder:
                 "input_text": input_text,
                 "matched_category": matched_category,
                 "similarity_score": max_score,
-                "all_similarities": {label: float(score) for label, score in zip(self.category_labels, similarities)}
+                "all_similarities": {
+                    label: float(score)
+                    for label, score in zip(self.category_labels, similarities)
+                },
             }
         except Exception as e:
             print(f"查找相似分类时发生错误: {str(e)}")
@@ -165,7 +188,7 @@ def demo_bge_similarity():
         "我的卡丢了，需要挂失",
         "我想把账单分成几期还款",
         "今天天气怎么样",
-        "我想查询一下余额"
+        "我想查询一下余额",
     ]
 
     for text in test_texts:
@@ -177,7 +200,7 @@ def demo_bge_similarity():
             print(f"匹配分类: {result['matched_category']}")
             print(f"相似度分数: {result['similarity_score']:.4f}")
             print("各分类相似度:")
-            for category, score in result['all_similarities'].items():
+            for category, score in result["all_similarities"].items():
                 print(f"  {category}: {score:.4f}")
         else:
             print("查找失败")

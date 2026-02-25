@@ -1,6 +1,7 @@
 from typing import List, Dict, Union
 import logging
 import torch
+import os
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from pathlib import Path
 
@@ -8,19 +9,29 @@ from pathlib import Path
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
 class EmotionClassifierPipeline:
     """
     封装了StructBERT中文情绪分类模型的pipeline
     使用HuggingFace transformers实现，使其他模块可以方便地调用模型功能
     """
 
-    def __init__(self, model_path: str = "./langgraph-backend/models-local/structbert-emotion"):
+    def __init__(self, model_path: str = None):
         """
         初始化情绪分类器
 
         Args:
-            model_path: 模型路径，默认为本地模型路径
+            model_path: 模型路径，默认为当前目录下的models-local/structbert-emotion
         """
+        if model_path is None:
+            # 使用当前目录下的models-local目录
+            model_path = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "..",
+                "..",
+                "models-local",
+                "structbert-emotion",
+            )
         self.model_path = model_path
         self.classifier_model = None
         self.classifier_tokenizer = None
@@ -33,6 +44,7 @@ class EmotionClassifierPipeline:
             5: "高兴",
             6: "惊讶",
         }
+        logger.info(f"初始化情绪分类器，模型路径: {self.model_path}")
 
     def _initialize_model(self):
         """
@@ -40,14 +52,24 @@ class EmotionClassifierPipeline:
         """
         if self.classifier_model is None or self.classifier_tokenizer is None:
             logger.info("正在初始化模型...")
+            logger.info(f"模型路径: {self.model_path}")
+            logger.info(f"模型路径是否存在: {os.path.exists(self.model_path)}")
 
-            # 加载本地模型和tokenizer
-            self.classifier_tokenizer = AutoTokenizer.from_pretrained(self.model_path)
-            self.classifier_model = AutoModelForSequenceClassification.from_pretrained(
-                self.model_path
-            )
-
-            logger.info("模型初始化完成")
+            try:
+                # 加载本地模型和tokenizer
+                self.classifier_tokenizer = AutoTokenizer.from_pretrained(
+                    self.model_path
+                )
+                logger.info("Tokenizer加载成功")
+                self.classifier_model = (
+                    AutoModelForSequenceClassification.from_pretrained(self.model_path)
+                )
+                logger.info("模型加载成功")
+                logger.info("模型初始化完成")
+            except Exception as e:
+                logger.error(f"模型初始化失败: {str(e)}")
+                logger.error(f"请检查模型路径是否正确: {self.model_path}")
+                raise
 
     def predict(self, text: str) -> List[Dict[str, Union[str, float]]]:
         """
@@ -119,13 +141,13 @@ _classifier_instance = None
 
 
 def get_emotion_classifier(
-    model_path: str = "./langgraph-backend/models-local/structbert-emotion",
+    model_path: str = None,
 ) -> EmotionClassifierPipeline:
     """
     获取全局共享的分类器实例
 
     Args:
-        model_path: 模型路径
+        model_path: 模型路径，默认为当前目录下的models-local/structbert-emotion
 
     Returns:
         EmotionClassifierPipeline实例
@@ -137,14 +159,14 @@ def get_emotion_classifier(
 
 
 def classify_emotion(
-    text: str, model_path: str = "./langgraph-backend/models-local/structbert-emotion"
+    text: str, model_path: str = None
 ) -> List[Dict[str, Union[str, float]]]:
     """
     对输入文本进行情绪分类的便捷函数
 
     Args:
         text: 输入的文本
-        model_path: 模型路径
+        model_path: 模型路径，默认为当前目录下的models-local/structbert-emotion
 
     Returns:
         情绪预测结果列表
